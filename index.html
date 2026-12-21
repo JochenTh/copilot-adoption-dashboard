@@ -1,0 +1,967 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Copilot Adoption Dashboard</title>
+<style>
+:root { color-scheme: light; font-family: system-ui, sans-serif; color: #172a2a; background: #f3f6f3; }
+* { box-sizing: border-box; }
+body { margin: 0; }
+header { background: #123b35; color: #fff; padding: 48px max(24px, calc((100% - 1120px) / 2)); }
+h1 { margin: 0; font-size: clamp(2rem, 5vw, 3.3rem); letter-spacing: -.045em; line-height: 1.08; }
+header p { color: #d3e8df; margin: 14px 0 0; }
+main { width: min(1120px, calc(100% - 48px)); margin: 28px auto 48px; }
+.toolbar { display: flex; flex-wrap: wrap; gap: 16px 20px; align-items: end; margin-bottom: 20px; }
+label { display: grid; gap: 6px; font-size: .88rem; font-weight: 650; }
+select { padding: 9px 36px 9px 10px; border: 1px solid #aebfb7; border-radius: 7px; background: #fff; color: inherit; font: inherit; }
+a { color: #08604c; text-underline-offset: 3px; }
+.toolbar a { margin: 0 0 9px auto; }
+.cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin: 0 0 20px; }
+.cards div, .panel { border: 1px solid #d5e0d9; border-radius: 12px; background: #fff; }
+.cards div { padding: 18px; }
+dt { font-size: .87rem; font-weight: 700; }
+dd { margin: 5px 0 0; font-size: clamp(1.7rem, 4vw, 2.45rem); font-weight: 720; letter-spacing: -.05em; }
+small, .muted { color: #495e55; }
+.panel { padding: clamp(15px, 3vw, 25px); }
+h2 { margin: 0; font-size: 1.25rem; }
+.panel p { margin: 6px 0 20px; }
+.chart { list-style: none; padding: 0; margin: 0 0 18px; }
+.chart li { display: grid; grid-template-columns: 58px minmax(0, 1fr) 58px; gap: 10px; align-items: center; padding: 5px; font-size: .86rem; font-variant-numeric: tabular-nums; }
+.chart li[data-selected="true"] { background: #e6f4ed; border-radius: 6px; font-weight: 750; }
+.track { background: #e9efeb; border-radius: 4px; height: 12px; overflow: hidden; }
+.bar { display: block; height: 100%; background: #248367; border-radius: 4px; }
+[data-selected="true"] .bar { background: #164b3e; }
+.chart .value { text-align: right; }
+details { border-top: 1px solid #d5e0d9; padding-top: 14px; }
+summary { cursor: pointer; font-weight: 650; }
+.table-wrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; margin-top: 12px; white-space: nowrap; font-size: .9rem; }
+th, td { padding: 9px; border-bottom: 1px solid #e4eae6; text-align: right; }
+th:first-child, td:first-child { text-align: left; }
+footer { margin-top: 18px; font-size: .88rem; }
+@media (max-width: 700px) { .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } .toolbar a { margin-left: 0; } }
+@media (max-width: 370px) { main { width: calc(100% - 28px); } .cards div { padding: 12px; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Copilot Adoption Dashboard</h1>
+  <p>Weekly use across Sourcing, Finance, and Digital Operations</p>
+</header>
+<main>
+  <div class="toolbar">
+    <label>Team <select id="team"><option value="">All teams</option></select></label>
+    <label>Week starting <select id="week"></select></label>
+    <a href="sample-activity.csv" download>Download sample CSV</a>
+  </div>
+  <dl class="cards" aria-live="polite">
+    <div><dt>Active users</dt><dd id="active"></dd><small>At least 1 recorded interaction</small></div>
+    <div><dt>Weekly adoption</dt><dd id="adoption"></dd><small>Active ÷ eligible users</small></div>
+    <div><dt>Returning users</dt><dd id="returning"></dd><small>Prior-week users active again</small></div>
+    <div><dt>Interactions per active user</dt><dd id="intensity"></dd><small>Weekly average</small></div>
+  </dl>
+  <section class="panel" aria-labelledby="trend">
+    <h2 id="trend">Weekly adoption trend</h2>
+    <p class="muted" id="trend-context"></p>
+    <ul class="chart" id="chart" aria-label="Weekly adoption rates"></ul>
+    <details>
+      <summary>View weekly data</summary>
+      <div class="table-wrap" tabindex="0" role="region" aria-label="Scrollable weekly metrics">
+        <table aria-label="Weekly metrics">
+          <thead><tr><th scope="col">Week of</th><th scope="col">Eligible</th><th scope="col">Active</th><th scope="col">Adoption</th><th scope="col">Returning</th><th scope="col">Interactions</th></tr></thead>
+          <tbody id="weekly-data"></tbody>
+        </table>
+      </div>
+    </details>
+  </section>
+  <footer class="muted">Synthetic 2026 activity for demonstration. Usage metrics measure adoption. Time saved requires a separate study.</footer>
+</main>
+<script id="sample-data" type="text/plain">
+week_start,user_id,team,eligible,interactions
+2026-09-07,U001,Digital Operations,1,12
+2026-09-07,U002,Digital Operations,1,0
+2026-09-07,U003,Digital Operations,1,0
+2026-09-07,U004,Digital Operations,1,0
+2026-09-07,U005,Digital Operations,1,7
+2026-09-07,U006,Digital Operations,1,0
+2026-09-07,U007,Digital Operations,1,0
+2026-09-07,U008,Digital Operations,1,0
+2026-09-07,U009,Digital Operations,1,5
+2026-09-07,U010,Digital Operations,1,0
+2026-09-07,U011,Digital Operations,1,3
+2026-09-07,U012,Digital Operations,1,12
+2026-09-07,U013,Digital Operations,1,6
+2026-09-07,U014,Digital Operations,1,5
+2026-09-07,U015,Digital Operations,1,8
+2026-09-07,U016,Digital Operations,1,0
+2026-09-07,U017,Digital Operations,1,2
+2026-09-07,U018,Digital Operations,1,0
+2026-09-07,U019,Digital Operations,1,10
+2026-09-07,U020,Digital Operations,1,5
+2026-09-07,U021,Finance,1,0
+2026-09-07,U022,Finance,1,0
+2026-09-07,U023,Finance,1,16
+2026-09-07,U024,Finance,1,9
+2026-09-07,U025,Finance,1,0
+2026-09-07,U026,Finance,1,0
+2026-09-07,U027,Finance,1,0
+2026-09-07,U028,Finance,1,0
+2026-09-07,U029,Finance,1,0
+2026-09-07,U030,Finance,1,0
+2026-09-07,U031,Finance,1,0
+2026-09-07,U032,Finance,1,0
+2026-09-07,U033,Finance,1,0
+2026-09-07,U034,Finance,1,0
+2026-09-07,U035,Finance,1,0
+2026-09-07,U036,Finance,1,0
+2026-09-07,U037,Finance,1,15
+2026-09-07,U038,Finance,1,0
+2026-09-07,U039,Finance,1,0
+2026-09-07,U040,Finance,1,0
+2026-09-07,U041,Finance,1,0
+2026-09-07,U042,Finance,1,0
+2026-09-07,U043,Finance,1,0
+2026-09-07,U044,Finance,1,8
+2026-09-07,U045,Sourcing,1,0
+2026-09-07,U046,Sourcing,1,0
+2026-09-07,U047,Sourcing,1,0
+2026-09-07,U048,Sourcing,1,0
+2026-09-07,U049,Sourcing,1,0
+2026-09-07,U050,Sourcing,1,0
+2026-09-07,U051,Sourcing,1,13
+2026-09-07,U052,Sourcing,1,0
+2026-09-07,U053,Sourcing,1,0
+2026-09-07,U054,Sourcing,1,7
+2026-09-07,U055,Sourcing,1,9
+2026-09-07,U056,Sourcing,1,0
+2026-09-07,U057,Sourcing,1,0
+2026-09-07,U058,Sourcing,1,0
+2026-09-07,U059,Sourcing,1,0
+2026-09-07,U060,Sourcing,1,2
+2026-09-07,U061,Sourcing,1,13
+2026-09-07,U062,Sourcing,1,0
+2026-09-07,U063,Sourcing,1,6
+2026-09-07,U064,Sourcing,1,0
+2026-09-07,U065,Sourcing,1,0
+2026-09-07,U066,Sourcing,1,0
+2026-09-07,U067,Sourcing,1,9
+2026-09-07,U068,Sourcing,1,0
+2026-09-07,U069,Sourcing,1,2
+2026-09-07,U070,Sourcing,1,13
+2026-09-07,U071,Sourcing,1,0
+2026-09-07,U072,Sourcing,1,0
+2026-09-07,U073,Sourcing,1,15
+2026-09-07,U074,Sourcing,1,13
+2026-09-07,U075,Sourcing,1,0
+2026-09-07,U076,Sourcing,1,0
+2026-09-07,U077,Sourcing,1,11
+2026-09-07,U078,Sourcing,1,0
+2026-09-07,U079,Sourcing,1,0
+2026-09-07,U080,Sourcing,1,0
+2026-09-14,U001,Digital Operations,1,10
+2026-09-14,U002,Digital Operations,1,0
+2026-09-14,U003,Digital Operations,1,0
+2026-09-14,U004,Digital Operations,1,0
+2026-09-14,U005,Digital Operations,1,12
+2026-09-14,U006,Digital Operations,1,0
+2026-09-14,U007,Digital Operations,1,0
+2026-09-14,U008,Digital Operations,1,0
+2026-09-14,U009,Digital Operations,1,3
+2026-09-14,U010,Digital Operations,1,3
+2026-09-14,U011,Digital Operations,1,2
+2026-09-14,U012,Digital Operations,1,13
+2026-09-14,U013,Digital Operations,1,6
+2026-09-14,U014,Digital Operations,1,6
+2026-09-14,U015,Digital Operations,1,6
+2026-09-14,U016,Digital Operations,1,0
+2026-09-14,U017,Digital Operations,1,4
+2026-09-14,U018,Digital Operations,1,0
+2026-09-14,U019,Digital Operations,1,10
+2026-09-14,U020,Digital Operations,1,7
+2026-09-14,U021,Finance,1,0
+2026-09-14,U022,Finance,1,0
+2026-09-14,U023,Finance,1,16
+2026-09-14,U024,Finance,1,0
+2026-09-14,U025,Finance,1,7
+2026-09-14,U026,Finance,1,0
+2026-09-14,U027,Finance,1,0
+2026-09-14,U028,Finance,1,0
+2026-09-14,U029,Finance,1,0
+2026-09-14,U030,Finance,1,0
+2026-09-14,U031,Finance,1,0
+2026-09-14,U032,Finance,1,0
+2026-09-14,U033,Finance,1,0
+2026-09-14,U034,Finance,1,0
+2026-09-14,U035,Finance,1,0
+2026-09-14,U036,Finance,1,0
+2026-09-14,U037,Finance,1,10
+2026-09-14,U038,Finance,1,0
+2026-09-14,U039,Finance,1,0
+2026-09-14,U040,Finance,1,0
+2026-09-14,U041,Finance,1,0
+2026-09-14,U042,Finance,1,0
+2026-09-14,U043,Finance,1,0
+2026-09-14,U044,Finance,1,0
+2026-09-14,U045,Sourcing,1,0
+2026-09-14,U046,Sourcing,1,0
+2026-09-14,U047,Sourcing,1,0
+2026-09-14,U048,Sourcing,1,0
+2026-09-14,U049,Sourcing,1,9
+2026-09-14,U050,Sourcing,1,0
+2026-09-14,U051,Sourcing,1,11
+2026-09-14,U052,Sourcing,1,0
+2026-09-14,U053,Sourcing,1,0
+2026-09-14,U054,Sourcing,1,7
+2026-09-14,U055,Sourcing,1,11
+2026-09-14,U056,Sourcing,1,9
+2026-09-14,U057,Sourcing,1,0
+2026-09-14,U058,Sourcing,1,0
+2026-09-14,U059,Sourcing,1,0
+2026-09-14,U060,Sourcing,1,6
+2026-09-14,U061,Sourcing,1,0
+2026-09-14,U062,Sourcing,1,0
+2026-09-14,U063,Sourcing,1,3
+2026-09-14,U064,Sourcing,1,0
+2026-09-14,U065,Sourcing,1,0
+2026-09-14,U066,Sourcing,1,0
+2026-09-14,U067,Sourcing,1,5
+2026-09-14,U068,Sourcing,1,0
+2026-09-14,U069,Sourcing,1,2
+2026-09-14,U070,Sourcing,1,13
+2026-09-14,U071,Sourcing,1,0
+2026-09-14,U072,Sourcing,1,0
+2026-09-14,U073,Sourcing,1,12
+2026-09-14,U074,Sourcing,1,14
+2026-09-14,U075,Sourcing,1,0
+2026-09-14,U076,Sourcing,1,0
+2026-09-14,U077,Sourcing,1,7
+2026-09-14,U078,Sourcing,1,0
+2026-09-14,U079,Sourcing,1,0
+2026-09-14,U080,Sourcing,1,0
+2026-09-21,U001,Digital Operations,1,14
+2026-09-21,U002,Digital Operations,1,0
+2026-09-21,U003,Digital Operations,1,0
+2026-09-21,U004,Digital Operations,1,0
+2026-09-21,U005,Digital Operations,1,8
+2026-09-21,U006,Digital Operations,1,0
+2026-09-21,U007,Digital Operations,1,0
+2026-09-21,U008,Digital Operations,1,12
+2026-09-21,U009,Digital Operations,1,6
+2026-09-21,U010,Digital Operations,1,5
+2026-09-21,U011,Digital Operations,1,7
+2026-09-21,U012,Digital Operations,1,12
+2026-09-21,U013,Digital Operations,1,9
+2026-09-21,U014,Digital Operations,1,5
+2026-09-21,U015,Digital Operations,1,10
+2026-09-21,U016,Digital Operations,1,0
+2026-09-21,U017,Digital Operations,1,7
+2026-09-21,U018,Digital Operations,1,0
+2026-09-21,U019,Digital Operations,1,9
+2026-09-21,U020,Digital Operations,1,4
+2026-09-21,U021,Finance,1,0
+2026-09-21,U022,Finance,1,0
+2026-09-21,U023,Finance,1,16
+2026-09-21,U024,Finance,1,0
+2026-09-21,U025,Finance,1,11
+2026-09-21,U026,Finance,1,0
+2026-09-21,U027,Finance,1,0
+2026-09-21,U028,Finance,1,0
+2026-09-21,U029,Finance,1,0
+2026-09-21,U030,Finance,1,0
+2026-09-21,U031,Finance,1,0
+2026-09-21,U032,Finance,1,0
+2026-09-21,U033,Finance,1,1
+2026-09-21,U034,Finance,1,0
+2026-09-21,U035,Finance,1,0
+2026-09-21,U036,Finance,1,0
+2026-09-21,U037,Finance,1,10
+2026-09-21,U038,Finance,1,8
+2026-09-21,U039,Finance,1,0
+2026-09-21,U040,Finance,1,0
+2026-09-21,U041,Finance,1,0
+2026-09-21,U042,Finance,1,0
+2026-09-21,U043,Finance,1,0
+2026-09-21,U044,Finance,1,8
+2026-09-21,U045,Sourcing,1,0
+2026-09-21,U046,Sourcing,1,0
+2026-09-21,U047,Sourcing,1,13
+2026-09-21,U048,Sourcing,1,0
+2026-09-21,U049,Sourcing,1,9
+2026-09-21,U050,Sourcing,1,0
+2026-09-21,U051,Sourcing,1,12
+2026-09-21,U052,Sourcing,1,0
+2026-09-21,U053,Sourcing,1,0
+2026-09-21,U054,Sourcing,1,0
+2026-09-21,U055,Sourcing,1,13
+2026-09-21,U056,Sourcing,1,13
+2026-09-21,U057,Sourcing,1,0
+2026-09-21,U058,Sourcing,1,0
+2026-09-21,U059,Sourcing,1,0
+2026-09-21,U060,Sourcing,1,0
+2026-09-21,U061,Sourcing,1,16
+2026-09-21,U062,Sourcing,1,0
+2026-09-21,U063,Sourcing,1,5
+2026-09-21,U064,Sourcing,1,0
+2026-09-21,U065,Sourcing,1,7
+2026-09-21,U066,Sourcing,1,0
+2026-09-21,U067,Sourcing,1,6
+2026-09-21,U068,Sourcing,1,0
+2026-09-21,U069,Sourcing,1,4
+2026-09-21,U070,Sourcing,1,12
+2026-09-21,U071,Sourcing,1,0
+2026-09-21,U072,Sourcing,1,0
+2026-09-21,U073,Sourcing,1,14
+2026-09-21,U074,Sourcing,1,9
+2026-09-21,U075,Sourcing,1,0
+2026-09-21,U076,Sourcing,1,0
+2026-09-21,U077,Sourcing,1,8
+2026-09-21,U078,Sourcing,1,0
+2026-09-21,U079,Sourcing,1,0
+2026-09-21,U080,Sourcing,1,0
+2026-09-28,U001,Digital Operations,1,13
+2026-09-28,U002,Digital Operations,1,0
+2026-09-28,U003,Digital Operations,1,0
+2026-09-28,U004,Digital Operations,1,0
+2026-09-28,U005,Digital Operations,1,10
+2026-09-28,U006,Digital Operations,1,0
+2026-09-28,U007,Digital Operations,1,0
+2026-09-28,U008,Digital Operations,1,0
+2026-09-28,U009,Digital Operations,1,3
+2026-09-28,U010,Digital Operations,1,4
+2026-09-28,U011,Digital Operations,1,6
+2026-09-28,U012,Digital Operations,1,12
+2026-09-28,U013,Digital Operations,1,10
+2026-09-28,U014,Digital Operations,1,6
+2026-09-28,U015,Digital Operations,1,8
+2026-09-28,U016,Digital Operations,1,14
+2026-09-28,U017,Digital Operations,1,5
+2026-09-28,U018,Digital Operations,1,0
+2026-09-28,U019,Digital Operations,1,7
+2026-09-28,U020,Digital Operations,1,4
+2026-09-28,U021,Finance,1,0
+2026-09-28,U022,Finance,1,0
+2026-09-28,U023,Finance,1,15
+2026-09-28,U024,Finance,1,11
+2026-09-28,U025,Finance,1,0
+2026-09-28,U026,Finance,1,0
+2026-09-28,U027,Finance,1,0
+2026-09-28,U028,Finance,1,0
+2026-09-28,U029,Finance,1,0
+2026-09-28,U030,Finance,1,0
+2026-09-28,U031,Finance,1,0
+2026-09-28,U032,Finance,1,0
+2026-09-28,U033,Finance,1,6
+2026-09-28,U034,Finance,1,0
+2026-09-28,U035,Finance,1,0
+2026-09-28,U036,Finance,1,0
+2026-09-28,U037,Finance,1,10
+2026-09-28,U038,Finance,1,8
+2026-09-28,U039,Finance,1,0
+2026-09-28,U040,Finance,1,0
+2026-09-28,U041,Finance,1,0
+2026-09-28,U042,Finance,1,0
+2026-09-28,U043,Finance,1,0
+2026-09-28,U044,Finance,1,10
+2026-09-28,U045,Sourcing,1,0
+2026-09-28,U046,Sourcing,1,0
+2026-09-28,U047,Sourcing,1,0
+2026-09-28,U048,Sourcing,1,0
+2026-09-28,U049,Sourcing,1,10
+2026-09-28,U050,Sourcing,1,0
+2026-09-28,U051,Sourcing,1,11
+2026-09-28,U052,Sourcing,1,0
+2026-09-28,U053,Sourcing,1,0
+2026-09-28,U054,Sourcing,1,8
+2026-09-28,U055,Sourcing,1,8
+2026-09-28,U056,Sourcing,1,9
+2026-09-28,U057,Sourcing,1,0
+2026-09-28,U058,Sourcing,1,0
+2026-09-28,U059,Sourcing,1,0
+2026-09-28,U060,Sourcing,1,0
+2026-09-28,U061,Sourcing,1,0
+2026-09-28,U062,Sourcing,1,0
+2026-09-28,U063,Sourcing,1,4
+2026-09-28,U064,Sourcing,1,0
+2026-09-28,U065,Sourcing,1,0
+2026-09-28,U066,Sourcing,1,0
+2026-09-28,U067,Sourcing,1,8
+2026-09-28,U068,Sourcing,1,0
+2026-09-28,U069,Sourcing,1,3
+2026-09-28,U070,Sourcing,1,8
+2026-09-28,U071,Sourcing,1,0
+2026-09-28,U072,Sourcing,1,0
+2026-09-28,U073,Sourcing,1,13
+2026-09-28,U074,Sourcing,1,11
+2026-09-28,U075,Sourcing,1,0
+2026-09-28,U076,Sourcing,1,0
+2026-09-28,U077,Sourcing,1,9
+2026-09-28,U078,Sourcing,1,0
+2026-09-28,U079,Sourcing,1,0
+2026-09-28,U080,Sourcing,1,0
+2026-10-05,U001,Digital Operations,1,9
+2026-10-05,U002,Digital Operations,1,0
+2026-10-05,U003,Digital Operations,1,0
+2026-10-05,U004,Digital Operations,1,0
+2026-10-05,U005,Digital Operations,1,9
+2026-10-05,U006,Digital Operations,1,0
+2026-10-05,U007,Digital Operations,1,0
+2026-10-05,U008,Digital Operations,1,0
+2026-10-05,U009,Digital Operations,1,1
+2026-10-05,U010,Digital Operations,1,2
+2026-10-05,U011,Digital Operations,1,7
+2026-10-05,U012,Digital Operations,1,16
+2026-10-05,U013,Digital Operations,1,8
+2026-10-05,U014,Digital Operations,1,9
+2026-10-05,U015,Digital Operations,1,10
+2026-10-05,U016,Digital Operations,1,16
+2026-10-05,U017,Digital Operations,1,4
+2026-10-05,U018,Digital Operations,1,4
+2026-10-05,U019,Digital Operations,1,9
+2026-10-05,U020,Digital Operations,1,4
+2026-10-05,U021,Finance,1,0
+2026-10-05,U022,Finance,1,0
+2026-10-05,U023,Finance,1,16
+2026-10-05,U024,Finance,1,11
+2026-10-05,U025,Finance,1,11
+2026-10-05,U026,Finance,1,0
+2026-10-05,U027,Finance,1,0
+2026-10-05,U028,Finance,1,0
+2026-10-05,U029,Finance,1,0
+2026-10-05,U030,Finance,1,0
+2026-10-05,U031,Finance,1,0
+2026-10-05,U032,Finance,1,0
+2026-10-05,U033,Finance,1,6
+2026-10-05,U034,Finance,1,0
+2026-10-05,U035,Finance,1,0
+2026-10-05,U036,Finance,1,13
+2026-10-05,U037,Finance,1,15
+2026-10-05,U038,Finance,1,0
+2026-10-05,U039,Finance,1,0
+2026-10-05,U040,Finance,1,0
+2026-10-05,U041,Finance,1,0
+2026-10-05,U042,Finance,1,0
+2026-10-05,U043,Finance,1,0
+2026-10-05,U044,Finance,1,8
+2026-10-05,U045,Sourcing,1,0
+2026-10-05,U046,Sourcing,1,15
+2026-10-05,U047,Sourcing,1,0
+2026-10-05,U048,Sourcing,1,0
+2026-10-05,U049,Sourcing,1,0
+2026-10-05,U050,Sourcing,1,0
+2026-10-05,U051,Sourcing,1,12
+2026-10-05,U052,Sourcing,1,0
+2026-10-05,U053,Sourcing,1,0
+2026-10-05,U054,Sourcing,1,5
+2026-10-05,U055,Sourcing,1,9
+2026-10-05,U056,Sourcing,1,9
+2026-10-05,U057,Sourcing,1,0
+2026-10-05,U058,Sourcing,1,0
+2026-10-05,U059,Sourcing,1,0
+2026-10-05,U060,Sourcing,1,2
+2026-10-05,U061,Sourcing,1,16
+2026-10-05,U062,Sourcing,1,0
+2026-10-05,U063,Sourcing,1,6
+2026-10-05,U064,Sourcing,1,0
+2026-10-05,U065,Sourcing,1,4
+2026-10-05,U066,Sourcing,1,0
+2026-10-05,U067,Sourcing,1,7
+2026-10-05,U068,Sourcing,1,0
+2026-10-05,U069,Sourcing,1,5
+2026-10-05,U070,Sourcing,1,13
+2026-10-05,U071,Sourcing,1,4
+2026-10-05,U072,Sourcing,1,0
+2026-10-05,U073,Sourcing,1,14
+2026-10-05,U074,Sourcing,1,9
+2026-10-05,U075,Sourcing,1,0
+2026-10-05,U076,Sourcing,1,0
+2026-10-05,U077,Sourcing,1,7
+2026-10-05,U078,Sourcing,1,0
+2026-10-05,U079,Sourcing,1,0
+2026-10-05,U080,Sourcing,1,0
+2026-10-12,U001,Digital Operations,1,13
+2026-10-12,U002,Digital Operations,1,0
+2026-10-12,U003,Digital Operations,1,0
+2026-10-12,U004,Digital Operations,1,0
+2026-10-12,U005,Digital Operations,1,12
+2026-10-12,U006,Digital Operations,1,0
+2026-10-12,U007,Digital Operations,1,0
+2026-10-12,U008,Digital Operations,1,14
+2026-10-12,U009,Digital Operations,1,1
+2026-10-12,U010,Digital Operations,1,3
+2026-10-12,U011,Digital Operations,1,2
+2026-10-12,U012,Digital Operations,1,13
+2026-10-12,U013,Digital Operations,1,10
+2026-10-12,U014,Digital Operations,1,5
+2026-10-12,U015,Digital Operations,1,11
+2026-10-12,U016,Digital Operations,1,0
+2026-10-12,U017,Digital Operations,1,5
+2026-10-12,U018,Digital Operations,1,0
+2026-10-12,U019,Digital Operations,1,10
+2026-10-12,U020,Digital Operations,1,8
+2026-10-12,U021,Finance,1,0
+2026-10-12,U022,Finance,1,0
+2026-10-12,U023,Finance,1,12
+2026-10-12,U024,Finance,1,11
+2026-10-12,U025,Finance,1,9
+2026-10-12,U026,Finance,1,0
+2026-10-12,U027,Finance,1,0
+2026-10-12,U028,Finance,1,14
+2026-10-12,U029,Finance,1,0
+2026-10-12,U030,Finance,1,0
+2026-10-12,U031,Finance,1,0
+2026-10-12,U032,Finance,1,0
+2026-10-12,U033,Finance,1,0
+2026-10-12,U034,Finance,1,0
+2026-10-12,U035,Finance,1,0
+2026-10-12,U036,Finance,1,16
+2026-10-12,U037,Finance,1,13
+2026-10-12,U038,Finance,1,0
+2026-10-12,U039,Finance,1,8
+2026-10-12,U040,Finance,1,0
+2026-10-12,U041,Finance,1,0
+2026-10-12,U042,Finance,1,0
+2026-10-12,U043,Finance,1,0
+2026-10-12,U044,Finance,1,7
+2026-10-12,U045,Sourcing,1,0
+2026-10-12,U046,Sourcing,1,15
+2026-10-12,U047,Sourcing,1,0
+2026-10-12,U048,Sourcing,1,0
+2026-10-12,U049,Sourcing,1,8
+2026-10-12,U050,Sourcing,1,0
+2026-10-12,U051,Sourcing,1,12
+2026-10-12,U052,Sourcing,1,0
+2026-10-12,U053,Sourcing,1,0
+2026-10-12,U054,Sourcing,1,4
+2026-10-12,U055,Sourcing,1,10
+2026-10-12,U056,Sourcing,1,0
+2026-10-12,U057,Sourcing,1,0
+2026-10-12,U058,Sourcing,1,5
+2026-10-12,U059,Sourcing,1,0
+2026-10-12,U060,Sourcing,1,4
+2026-10-12,U061,Sourcing,1,14
+2026-10-12,U062,Sourcing,1,0
+2026-10-12,U063,Sourcing,1,8
+2026-10-12,U064,Sourcing,1,0
+2026-10-12,U065,Sourcing,1,5
+2026-10-12,U066,Sourcing,1,0
+2026-10-12,U067,Sourcing,1,6
+2026-10-12,U068,Sourcing,1,0
+2026-10-12,U069,Sourcing,1,5
+2026-10-12,U070,Sourcing,1,9
+2026-10-12,U071,Sourcing,1,6
+2026-10-12,U072,Sourcing,1,0
+2026-10-12,U073,Sourcing,1,14
+2026-10-12,U074,Sourcing,1,10
+2026-10-12,U075,Sourcing,1,0
+2026-10-12,U076,Sourcing,1,0
+2026-10-12,U077,Sourcing,1,7
+2026-10-12,U078,Sourcing,1,0
+2026-10-12,U079,Sourcing,1,0
+2026-10-12,U080,Sourcing,1,0
+2026-10-19,U001,Digital Operations,1,14
+2026-10-19,U002,Digital Operations,1,0
+2026-10-19,U003,Digital Operations,1,0
+2026-10-19,U004,Digital Operations,1,11
+2026-10-19,U005,Digital Operations,1,7
+2026-10-19,U006,Digital Operations,1,10
+2026-10-19,U007,Digital Operations,1,0
+2026-10-19,U008,Digital Operations,1,13
+2026-10-19,U009,Digital Operations,1,1
+2026-10-19,U010,Digital Operations,1,5
+2026-10-19,U011,Digital Operations,1,2
+2026-10-19,U012,Digital Operations,1,11
+2026-10-19,U013,Digital Operations,1,7
+2026-10-19,U014,Digital Operations,1,7
+2026-10-19,U015,Digital Operations,1,7
+2026-10-19,U016,Digital Operations,1,12
+2026-10-19,U017,Digital Operations,1,7
+2026-10-19,U018,Digital Operations,1,6
+2026-10-19,U019,Digital Operations,1,8
+2026-10-19,U020,Digital Operations,1,3
+2026-10-19,U021,Finance,1,0
+2026-10-19,U022,Finance,1,0
+2026-10-19,U023,Finance,1,15
+2026-10-19,U024,Finance,1,12
+2026-10-19,U025,Finance,1,7
+2026-10-19,U026,Finance,1,0
+2026-10-19,U027,Finance,1,3
+2026-10-19,U028,Finance,1,13
+2026-10-19,U029,Finance,1,0
+2026-10-19,U030,Finance,1,0
+2026-10-19,U031,Finance,1,0
+2026-10-19,U032,Finance,1,0
+2026-10-19,U033,Finance,1,0
+2026-10-19,U034,Finance,1,0
+2026-10-19,U035,Finance,1,0
+2026-10-19,U036,Finance,1,11
+2026-10-19,U037,Finance,1,15
+2026-10-19,U038,Finance,1,7
+2026-10-19,U039,Finance,1,8
+2026-10-19,U040,Finance,1,0
+2026-10-19,U041,Finance,1,0
+2026-10-19,U042,Finance,1,0
+2026-10-19,U043,Finance,1,0
+2026-10-19,U044,Finance,1,10
+2026-10-19,U045,Sourcing,1,0
+2026-10-19,U046,Sourcing,1,0
+2026-10-19,U047,Sourcing,1,12
+2026-10-19,U048,Sourcing,1,0
+2026-10-19,U049,Sourcing,1,6
+2026-10-19,U050,Sourcing,1,0
+2026-10-19,U051,Sourcing,1,12
+2026-10-19,U052,Sourcing,1,0
+2026-10-19,U053,Sourcing,1,0
+2026-10-19,U054,Sourcing,1,9
+2026-10-19,U055,Sourcing,1,11
+2026-10-19,U056,Sourcing,1,0
+2026-10-19,U057,Sourcing,1,0
+2026-10-19,U058,Sourcing,1,0
+2026-10-19,U059,Sourcing,1,0
+2026-10-19,U060,Sourcing,1,6
+2026-10-19,U061,Sourcing,1,15
+2026-10-19,U062,Sourcing,1,0
+2026-10-19,U063,Sourcing,1,5
+2026-10-19,U064,Sourcing,1,0
+2026-10-19,U065,Sourcing,1,3
+2026-10-19,U066,Sourcing,1,0
+2026-10-19,U067,Sourcing,1,9
+2026-10-19,U068,Sourcing,1,0
+2026-10-19,U069,Sourcing,1,5
+2026-10-19,U070,Sourcing,1,10
+2026-10-19,U071,Sourcing,1,0
+2026-10-19,U072,Sourcing,1,4
+2026-10-19,U073,Sourcing,1,11
+2026-10-19,U074,Sourcing,1,10
+2026-10-19,U075,Sourcing,1,0
+2026-10-19,U076,Sourcing,1,0
+2026-10-19,U077,Sourcing,1,10
+2026-10-19,U078,Sourcing,1,0
+2026-10-19,U079,Sourcing,1,0
+2026-10-19,U080,Sourcing,1,0
+2026-10-26,U001,Digital Operations,1,14
+2026-10-26,U002,Digital Operations,1,0
+2026-10-26,U003,Digital Operations,1,0
+2026-10-26,U004,Digital Operations,1,0
+2026-10-26,U005,Digital Operations,1,8
+2026-10-26,U006,Digital Operations,1,13
+2026-10-26,U007,Digital Operations,1,11
+2026-10-26,U008,Digital Operations,1,0
+2026-10-26,U009,Digital Operations,1,5
+2026-10-26,U010,Digital Operations,1,3
+2026-10-26,U011,Digital Operations,1,4
+2026-10-26,U012,Digital Operations,1,15
+2026-10-26,U013,Digital Operations,1,7
+2026-10-26,U014,Digital Operations,1,10
+2026-10-26,U015,Digital Operations,1,10
+2026-10-26,U016,Digital Operations,1,0
+2026-10-26,U017,Digital Operations,1,4
+2026-10-26,U018,Digital Operations,1,2
+2026-10-26,U019,Digital Operations,1,7
+2026-10-26,U020,Digital Operations,1,6
+2026-10-26,U021,Finance,1,0
+2026-10-26,U022,Finance,1,0
+2026-10-26,U023,Finance,1,17
+2026-10-26,U024,Finance,1,11
+2026-10-26,U025,Finance,1,9
+2026-10-26,U026,Finance,1,0
+2026-10-26,U027,Finance,1,0
+2026-10-26,U028,Finance,1,11
+2026-10-26,U029,Finance,1,0
+2026-10-26,U030,Finance,1,0
+2026-10-26,U031,Finance,1,0
+2026-10-26,U032,Finance,1,0
+2026-10-26,U033,Finance,1,0
+2026-10-26,U034,Finance,1,8
+2026-10-26,U035,Finance,1,0
+2026-10-26,U036,Finance,1,12
+2026-10-26,U037,Finance,1,14
+2026-10-26,U038,Finance,1,7
+2026-10-26,U039,Finance,1,8
+2026-10-26,U040,Finance,1,0
+2026-10-26,U041,Finance,1,12
+2026-10-26,U042,Finance,1,0
+2026-10-26,U043,Finance,1,0
+2026-10-26,U044,Finance,1,10
+2026-10-26,U045,Sourcing,1,0
+2026-10-26,U046,Sourcing,1,11
+2026-10-26,U047,Sourcing,1,9
+2026-10-26,U048,Sourcing,1,0
+2026-10-26,U049,Sourcing,1,10
+2026-10-26,U050,Sourcing,1,0
+2026-10-26,U051,Sourcing,1,14
+2026-10-26,U052,Sourcing,1,0
+2026-10-26,U053,Sourcing,1,0
+2026-10-26,U054,Sourcing,1,9
+2026-10-26,U055,Sourcing,1,12
+2026-10-26,U056,Sourcing,1,12
+2026-10-26,U057,Sourcing,1,0
+2026-10-26,U058,Sourcing,1,0
+2026-10-26,U059,Sourcing,1,0
+2026-10-26,U060,Sourcing,1,6
+2026-10-26,U061,Sourcing,1,16
+2026-10-26,U062,Sourcing,1,0
+2026-10-26,U063,Sourcing,1,7
+2026-10-26,U064,Sourcing,1,0
+2026-10-26,U065,Sourcing,1,4
+2026-10-26,U066,Sourcing,1,12
+2026-10-26,U067,Sourcing,1,7
+2026-10-26,U068,Sourcing,1,0
+2026-10-26,U069,Sourcing,1,3
+2026-10-26,U070,Sourcing,1,9
+2026-10-26,U071,Sourcing,1,5
+2026-10-26,U072,Sourcing,1,0
+2026-10-26,U073,Sourcing,1,10
+2026-10-26,U074,Sourcing,1,10
+2026-10-26,U075,Sourcing,1,0
+2026-10-26,U076,Sourcing,1,0
+2026-10-26,U077,Sourcing,1,7
+2026-10-26,U078,Sourcing,1,0
+2026-10-26,U079,Sourcing,1,0
+2026-10-26,U080,Sourcing,1,0
+2026-11-02,U001,Digital Operations,1,9
+2026-11-02,U002,Digital Operations,1,0
+2026-11-02,U003,Digital Operations,1,0
+2026-11-02,U004,Digital Operations,1,0
+2026-11-02,U005,Digital Operations,1,11
+2026-11-02,U006,Digital Operations,1,14
+2026-11-02,U007,Digital Operations,1,0
+2026-11-02,U008,Digital Operations,1,0
+2026-11-02,U009,Digital Operations,1,1
+2026-11-02,U010,Digital Operations,1,2
+2026-11-02,U011,Digital Operations,1,7
+2026-11-02,U012,Digital Operations,1,16
+2026-11-02,U013,Digital Operations,1,11
+2026-11-02,U014,Digital Operations,1,6
+2026-11-02,U015,Digital Operations,1,10
+2026-11-02,U016,Digital Operations,1,14
+2026-11-02,U017,Digital Operations,1,2
+2026-11-02,U018,Digital Operations,1,0
+2026-11-02,U019,Digital Operations,1,8
+2026-11-02,U020,Digital Operations,1,3
+2026-11-02,U021,Finance,1,0
+2026-11-02,U022,Finance,1,0
+2026-11-02,U023,Finance,1,13
+2026-11-02,U024,Finance,1,13
+2026-11-02,U025,Finance,1,7
+2026-11-02,U026,Finance,1,0
+2026-11-02,U027,Finance,1,0
+2026-11-02,U028,Finance,1,15
+2026-11-02,U029,Finance,1,0
+2026-11-02,U030,Finance,1,0
+2026-11-02,U031,Finance,1,0
+2026-11-02,U032,Finance,1,0
+2026-11-02,U033,Finance,1,0
+2026-11-02,U034,Finance,1,0
+2026-11-02,U035,Finance,1,0
+2026-11-02,U036,Finance,1,0
+2026-11-02,U037,Finance,1,10
+2026-11-02,U038,Finance,1,7
+2026-11-02,U039,Finance,1,6
+2026-11-02,U040,Finance,1,0
+2026-11-02,U041,Finance,1,8
+2026-11-02,U042,Finance,1,0
+2026-11-02,U043,Finance,1,0
+2026-11-02,U044,Finance,1,10
+2026-11-02,U045,Sourcing,1,5
+2026-11-02,U046,Sourcing,1,15
+2026-11-02,U047,Sourcing,1,11
+2026-11-02,U048,Sourcing,1,0
+2026-11-02,U049,Sourcing,1,7
+2026-11-02,U050,Sourcing,1,0
+2026-11-02,U051,Sourcing,1,15
+2026-11-02,U052,Sourcing,1,0
+2026-11-02,U053,Sourcing,1,0
+2026-11-02,U054,Sourcing,1,8
+2026-11-02,U055,Sourcing,1,11
+2026-11-02,U056,Sourcing,1,13
+2026-11-02,U057,Sourcing,1,0
+2026-11-02,U058,Sourcing,1,0
+2026-11-02,U059,Sourcing,1,0
+2026-11-02,U060,Sourcing,1,6
+2026-11-02,U061,Sourcing,1,14
+2026-11-02,U062,Sourcing,1,0
+2026-11-02,U063,Sourcing,1,5
+2026-11-02,U064,Sourcing,1,0
+2026-11-02,U065,Sourcing,1,3
+2026-11-02,U066,Sourcing,1,0
+2026-11-02,U067,Sourcing,1,8
+2026-11-02,U068,Sourcing,1,0
+2026-11-02,U069,Sourcing,1,6
+2026-11-02,U070,Sourcing,1,10
+2026-11-02,U071,Sourcing,1,5
+2026-11-02,U072,Sourcing,1,8
+2026-11-02,U073,Sourcing,1,10
+2026-11-02,U074,Sourcing,1,12
+2026-11-02,U075,Sourcing,1,0
+2026-11-02,U076,Sourcing,1,0
+2026-11-02,U077,Sourcing,1,9
+2026-11-02,U078,Sourcing,1,0
+2026-11-02,U079,Sourcing,1,0
+2026-11-02,U080,Sourcing,1,0
+2026-11-09,U001,Digital Operations,1,11
+2026-11-09,U002,Digital Operations,1,0
+2026-11-09,U003,Digital Operations,1,0
+2026-11-09,U004,Digital Operations,1,0
+2026-11-09,U005,Digital Operations,1,7
+2026-11-09,U006,Digital Operations,1,11
+2026-11-09,U007,Digital Operations,1,12
+2026-11-09,U008,Digital Operations,1,10
+2026-11-09,U009,Digital Operations,1,4
+2026-11-09,U010,Digital Operations,1,4
+2026-11-09,U011,Digital Operations,1,7
+2026-11-09,U012,Digital Operations,1,12
+2026-11-09,U013,Digital Operations,1,6
+2026-11-09,U014,Digital Operations,1,5
+2026-11-09,U015,Digital Operations,1,10
+2026-11-09,U016,Digital Operations,1,12
+2026-11-09,U017,Digital Operations,1,6
+2026-11-09,U018,Digital Operations,1,6
+2026-11-09,U019,Digital Operations,1,6
+2026-11-09,U020,Digital Operations,1,6
+2026-11-09,U021,Finance,1,0
+2026-11-09,U022,Finance,1,0
+2026-11-09,U023,Finance,1,12
+2026-11-09,U024,Finance,1,8
+2026-11-09,U025,Finance,1,12
+2026-11-09,U026,Finance,1,0
+2026-11-09,U027,Finance,1,0
+2026-11-09,U028,Finance,1,14
+2026-11-09,U029,Finance,1,0
+2026-11-09,U030,Finance,1,0
+2026-11-09,U031,Finance,1,0
+2026-11-09,U032,Finance,1,0
+2026-11-09,U033,Finance,1,6
+2026-11-09,U034,Finance,1,6
+2026-11-09,U035,Finance,1,0
+2026-11-09,U036,Finance,1,0
+2026-11-09,U037,Finance,1,12
+2026-11-09,U038,Finance,1,7
+2026-11-09,U039,Finance,1,0
+2026-11-09,U040,Finance,1,0
+2026-11-09,U041,Finance,1,0
+2026-11-09,U042,Finance,1,0
+2026-11-09,U043,Finance,1,0
+2026-11-09,U044,Finance,1,10
+2026-11-09,U045,Sourcing,1,6
+2026-11-09,U046,Sourcing,1,13
+2026-11-09,U047,Sourcing,1,8
+2026-11-09,U048,Sourcing,1,0
+2026-11-09,U049,Sourcing,1,7
+2026-11-09,U050,Sourcing,1,0
+2026-11-09,U051,Sourcing,1,15
+2026-11-09,U052,Sourcing,1,0
+2026-11-09,U053,Sourcing,1,0
+2026-11-09,U054,Sourcing,1,9
+2026-11-09,U055,Sourcing,1,8
+2026-11-09,U056,Sourcing,1,11
+2026-11-09,U057,Sourcing,1,0
+2026-11-09,U058,Sourcing,1,0
+2026-11-09,U059,Sourcing,1,0
+2026-11-09,U060,Sourcing,1,4
+2026-11-09,U061,Sourcing,1,12
+2026-11-09,U062,Sourcing,1,0
+2026-11-09,U063,Sourcing,1,5
+2026-11-09,U064,Sourcing,1,0
+2026-11-09,U065,Sourcing,1,6
+2026-11-09,U066,Sourcing,1,0
+2026-11-09,U067,Sourcing,1,9
+2026-11-09,U068,Sourcing,1,0
+2026-11-09,U069,Sourcing,1,2
+2026-11-09,U070,Sourcing,1,9
+2026-11-09,U071,Sourcing,1,7
+2026-11-09,U072,Sourcing,1,0
+2026-11-09,U073,Sourcing,1,15
+2026-11-09,U074,Sourcing,1,10
+2026-11-09,U075,Sourcing,1,0
+2026-11-09,U076,Sourcing,1,0
+2026-11-09,U077,Sourcing,1,6
+2026-11-09,U078,Sourcing,1,14
+2026-11-09,U079,Sourcing,1,0
+2026-11-09,U080,Sourcing,1,7
+</script>
+<script>
+const byId = (id) => document.getElementById(id);
+const users = byId('sample-data').textContent.trim().split('\n').slice(1).map((line) => {
+  const [week, user, team, eligible, count] = line.split(',');
+  return { week, user, team, eligible: eligible === '1', count: Number(count) };
+});
+const weeks = [...new Set(users.map((row) => row.week))].sort();
+const teams = [...new Set(users.map((row) => row.team))].sort();
+const number = new Intl.NumberFormat('en');
+const decimal = new Intl.NumberFormat('en', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const percent = new Intl.NumberFormat('en', { style: 'percent', maximumFractionDigits: 1 });
+const shortDate = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+const labelDate = (week) => shortDate.format(new Date(week + 'T00:00:00Z'));
+
+for (const team of teams) byId('team').add(new Option(team, team));
+for (const week of weeks) byId('week').add(new Option(week, week));
+byId('week').value = weeks.at(-1);
+
+function summarize(rows) {
+  let previousActive = new Set();
+  return weeks.map((week) => {
+    const eligible = rows.filter((row) => row.week === week && row.eligible);
+    const active = eligible.filter((row) => row.count > 0);
+    const interactions = active.reduce((total, row) => total + row.count, 0);
+    const retained = active.filter((row) => previousActive.has(row.user)).length;
+    const returning = previousActive.size ? retained / previousActive.size : null;
+    previousActive = new Set(active.map((row) => row.user));
+    return {
+      week, eligible: eligible.length, active: active.length, interactions, returning,
+      adoption: eligible.length ? active.length / eligible.length : null,
+      intensity: active.length ? interactions / active.length : null
+    };
+  });
+}
+function display(value, formatter) {
+  return value === null ? '—' : formatter.format(value);
+}
+function render() {
+  const selectedTeam = byId('team').value;
+  const selectedWeek = byId('week').value;
+  const rows = selectedTeam ? users.filter((row) => row.team === selectedTeam) : users;
+  const trend = summarize(rows);
+  const current = trend.find((item) => item.week === selectedWeek);
+  byId('active').textContent = number.format(current.active);
+  byId('adoption').textContent = display(current.adoption, percent);
+  byId('returning').textContent = display(current.returning, percent);
+  byId('intensity').textContent = display(current.intensity, decimal);
+  byId('trend-context').textContent = (selectedTeam || 'All teams') + ' · Selected week of ' + labelDate(selectedWeek);
+  byId('chart').replaceChildren(...trend.map((item) => {
+    const row = document.createElement('li');
+    row.dataset.selected = String(item.week === selectedWeek);
+    const date = document.createElement('span');
+    date.textContent = labelDate(item.week);
+    const track = document.createElement('span');
+    track.className = 'track';
+    track.setAttribute('aria-hidden', 'true');
+    const bar = document.createElement('span');
+    bar.className = 'bar';
+    bar.style.width = (item.adoption ?? 0) * 100 + '%';
+    track.append(bar);
+    const value = document.createElement('span');
+    value.className = 'value';
+    value.textContent = display(item.adoption, percent);
+    row.append(date, track, value);
+    return row;
+  }));
+  byId('weekly-data').replaceChildren(...trend.map((item) => {
+    const row = document.createElement('tr');
+    const values = [item.week, item.eligible, item.active, display(item.adoption, percent),
+                    display(item.returning, percent), item.interactions];
+    values.forEach((value, index) => {
+      const cell = document.createElement(index === 0 ? 'th' : 'td');
+      if (index === 0) cell.scope = 'row';
+      cell.textContent = value;
+      row.append(cell);
+    });
+    return row;
+  }));
+}
+byId('team').addEventListener('change', render);
+byId('week').addEventListener('change', render);
+render();
+</script>
+</body>
+</html>
